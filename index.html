@@ -5985,3 +5985,175 @@ try{
 setTimeout(paintClocks,1200);
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIX4)return;window._FIX4=true;
+function D(id){return document.getElementById(id);}
+function QA(s,r){return [].slice.call((r||document).querySelectorAll(s));}
+
+/* ========== 1. 布局：强制 2×2 网格，间距均匀 ========== */
+var css=[
+'#s-comp .scr{padding:0!important;box-sizing:border-box!important}',
+'#s-comp .scg{display:grid!important;grid-template-columns:repeat(2,1fr)!important;gap:14px!important;padding:16px!important;box-sizing:border-box!important;align-content:start!important;width:100%!important}',
+'#s-comp .scc{position:relative!important;width:100%!important;height:134px!important;min-height:134px!important;border-radius:16px!important;overflow:hidden!important;box-shadow:0 2px 10px rgba(0,0,0,.12)!important;cursor:pointer!important;background:#3a3a3a!important}',
+'#s-comp .scc .scb{position:absolute!important;left:0!important;top:0!important;right:0!important;bottom:0!important;z-index:1!important;background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}',
+'#s-comp .scc .scshade{position:absolute!important;left:0!important;right:0!important;bottom:0!important;height:58%!important;z-index:2!important;background:linear-gradient(transparent,rgba(0,0,0,.5))!important;pointer-events:none!important}',
+'#s-comp .scc .scn{position:absolute!important;left:14px!important;bottom:11px!important;z-index:3!important;color:#fff!important;font-weight:600!important;font-size:1rem!important;letter-spacing:.5px!important;text-shadow:0 1px 6px rgba(0,0,0,.6)!important}',
+'#s-comp .scc .scset{position:absolute!important;right:9px!important;top:9px!important;z-index:6!important;width:32px!important;height:32px!important;border:none!important;border-radius:50%!important;background:rgba(0,0,0,.4)!important;color:#fff!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:0!important}',
+'#s-comp .scc .scset svg{width:17px!important;height:17px!important}'
+].join('');
+var stEl=document.createElement('style');stEl.textContent=css;document.head.appendChild(stEl);
+
+/* ========== 2. 把背景刷到 DOM 层 ========== */
+function paintComp(){
+  var root=D('s-comp');if(!root)return;
+  QA('.scc[data-scene]',root).forEach(function(b){
+    var scene=b.getAttribute('data-scene');
+    var cfg=(state.screens&&state.screens['comp-'+scene])||{};
+    var op=(cfg.opacity==null?100:cfg.opacity)/100;
+    var layer=b.querySelector('.scb');
+    if(!layer){
+      layer=document.createElement('div');layer.className='scb';
+      b.insertBefore(layer,b.firstChild);
+    }
+    if(cfg.bg){
+      layer.style.backgroundImage='url("'+cfg.bg+'")';
+      layer.style.backgroundSize='cover';
+      layer.style.backgroundPosition='center';
+      layer.style.backgroundRepeat='no-repeat';
+      layer.style.backgroundColor=cfg.bgColor||'transparent';
+      layer.style.opacity=String(op);
+    }else{
+      layer.style.backgroundImage='none';
+      var def=(window.SCENES&&SCENES[scene]&&SCENES[scene].g)||'#444';
+      layer.style.background=cfg.bgColor||def;
+      layer.style.opacity='1';
+    }
+    if(!b.querySelector('.scshade')){
+      var sh=document.createElement('div');sh.className='scshade';
+      b.appendChild(sh);
+    }
+  });
+}
+window.paintComp=paintComp;
+
+/* ========== 3. 重写选择页 ========== */
+window.renderComp=function(){
+  if(state.companion&&state.companion.active){
+    if(window.renderCompActive)window.renderCompActive();
+    return;
+  }
+  var el=D('s-comp');if(!el)return;
+  var icoBack=(window.ICONS&&ICONS.back)||'';
+  var icoPal=(window.ICONS&&ICONS.palette)||'';
+  el.innerHTML='<header class="top"><button type="button" class="ib" data-back>'+icoBack+'</button>'
+   +'<div class="tt">陪伴</div>'
+   +'<button type="button" class="ib" id="compstyle">'+icoPal+'</button></header>'
+   +'<div class="scr"><div class="scg">'
+   +Object.keys(SCENES).map(function(k){
+     var sc=SCENES[k];
+     return '<div class="scc" data-scene="'+k+'">'
+      +'<div class="scb"></div>'
+      +'<div class="scshade"></div>'
+      +'<div class="scn">'+sc.name+'</div>'
+      +'<button type="button" class="scset" data-set="'+k+'">'+icoPal+'</button>'
+      +'</div>';
+   }).join('')
+   +'</div></div>';
+  var cs=D('compstyle');
+  if(cs)cs.addEventListener('click',function(){try{openScreenStyle('comp');}catch(e){}});
+  paintComp();
+};
+
+/* ========== 4. 事件委托：点小圆设背景，点块发起邀请 ========== */
+var rootEl=D('s-comp');
+if(rootEl&&!rootEl._del4){
+  rootEl._del4=true;
+  rootEl.addEventListener('click',function(e){
+    var setBtn=e.target.closest?e.target.closest('[data-set]'):null;
+    if(setBtn){
+      e.stopPropagation();e.preventDefault();
+      openSceneStyle(setBtn.getAttribute('data-set'));
+      return;
+    }
+    var block=e.target.closest?e.target.closest('.scc[data-scene]'):null;
+    if(block){
+      var sc=block.getAttribute('data-scene');
+      if(window.chooseCompanion)window.chooseCompanion(sc);
+    }
+  },true);
+}
+
+/* ========== 5. 独立样式弹窗 ========== */
+function openSceneStyle(scene){
+  var key='comp-'+scene;
+  if(!state.screens)state.screens={};
+  if(!state.screens[key])state.screens[key]={bg:'',bgColor:'',opacity:100};
+  var cfg=state.screens[key];
+  var MR=window.modalRoot||D('mr');
+  if(!MR)return;
+  var op=cfg.opacity==null?100:cfg.opacity;
+  var nm=(window.SCENES&&SCENES[scene]&&SCENES[scene].name)||scene;
+  MR.innerHTML='<div class="ov" data-close></div><div class="dlg"><div class="dlt">'+nm+' 背景</div><div class="dlb">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景图</span>'
+   +'<span><button type="button" class="btn s" id="zup">上传</button>'
+   +'<button type="button" class="btn s" id="zclr">清除</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景色</span>'
+   +'<span><input type="color" id="zc" value="'+(cfg.bgColor||'#2b2b2b')+'" style="width:44px;height:32px;border:none;background:none">'
+   +'<button type="button" class="btn s" id="zcr">默认</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>透明度</span>'
+   +'<span><input type="range" id="zop" min="0" max="100" value="'+op+'" style="width:96px">'
+   +'<b id="zopv" style="font-size:.8rem;color:var(--tx2);min-width:34px;text-align:right">'+op+'%</b></span></div>'
+   +'</div><div class="dlbt"><button type="button" class="dlb2 p" data-close>完成</button></div></div>';
+  QA('[data-close]',MR).forEach(function(x){
+    x.addEventListener('click',function(){
+      try{closeModal();}catch(e){MR.innerHTML='';}
+    });
+  });
+  D('zup').addEventListener('click',function(){
+    pickImage(1000,.8).then(function(src){
+      if(!src){toast('未选择图片');return;}
+      cfg.bg=src;
+      var ok=true;
+      try{save();}catch(e){ok=false;}
+      paintComp();
+      if(ok)toast('背景已设置');
+      else toast('背景已应用，但保存失败，空间可能已满');
+    });
+  });
+  D('zclr').addEventListener('click',function(){
+    cfg.bg='';try{save();}catch(e){}paintComp();
+  });
+  D('zc').addEventListener('input',function(e){
+    cfg.bgColor=e.target.value;try{save();}catch(x){}paintComp();
+  });
+  D('zcr').addEventListener('click',function(){
+    cfg.bgColor='';try{save();}catch(e){}paintComp();
+  });
+  D('zop').addEventListener('input',function(e){
+    cfg.opacity=parseInt(e.target.value,10);
+    D('zopv').textContent=e.target.value+'%';
+    try{save();}catch(x){}paintComp();
+  });
+}
+
+/* ========== 6. 自动上色守护 ========== */
+var cr=D('s-comp');
+if(cr){
+  try{
+    new MutationObserver(function(){paintComp();}).observe(cr,{childList:true,subtree:true});
+  }catch(e){}
+}
+setTimeout(paintComp,600);
+setTimeout(paintComp,1500);
+setInterval(paintComp,2000);
+
+/* 如果在陪伴页，立刻重绘 */
+try{
+  if(typeof isOpen==='function'&&isOpen('comp')){
+    state.companion.active?window.renderCompActive&&window.renderCompActive():window.renderComp();
+  }
+}catch(e){}
+})();
+</script>
