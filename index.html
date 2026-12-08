@@ -5667,3 +5667,97 @@ setTimeout(function(){
 },4200);
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIXBG)return;window._FIXBG=true;
+function D(id){return document.getElementById(id);}
+var SCREENS=['s-chat','s-cards','s-call','s-comp','s-letters','s-letter','s-settings','s-edit','s-sound','s-data'];
+
+var css=
+SCREENS.map(function(id){
+  return '#'+id+'{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;}';
+}).join('')
++SCREENS.map(function(id){
+  return '#'+id+'::before{content:"";position:absolute;left:0;top:0;right:0;bottom:0;z-index:0;'
+   +'pointer-events:none;background-size:cover;background-position:center;background-repeat:no-repeat;'
+   +'background-image:var(--bg-'+id+',none);'
+   +'background-color:var(--bgc-'+id+',transparent);'
+   +'opacity:var(--bgo-'+id+',1);}';
+}).join('');
+var st=document.createElement('style');
+st.textContent=css;
+document.head.appendChild(st);
+
+SCREENS.forEach(function(id){
+  var el=D(id);if(!el)return;
+  Array.prototype.slice.call(el.children).forEach(function(c){
+    if(c&&c.className==='custom-bg-layer'&&c.parentNode)c.parentNode.removeChild(c);
+  });
+  el.style.isolation='';
+  el.style.position='';
+  el.style.backgroundImage='';
+  el.style.backgroundColor='';
+  el.style.backgroundSize='';
+  el.style.backgroundPosition='';
+  el.style.backgroundRepeat='';
+  el.style.height='';
+  el.style.minHeight='';
+});
+
+function applyStyle(key){
+  var id='s-'+key;
+  if(SCREENS.indexOf(id)<0)return;
+  var el=D(id);if(!el)return;
+  var t=(state.screens&&state.screens[key])||{};
+  el.style.setProperty('--bg-'+id, t.bg?('url("'+t.bg+'")'):'none');
+  el.style.setProperty('--bgc-'+id, t.bgColor||'transparent');
+  el.style.setProperty('--bgo-'+id, String((t.bgOpacity==null?100:t.bgOpacity)/100));
+  if(t.accent)el.style.setProperty('--ac',t.accent);
+  else el.style.removeProperty('--ac');
+}
+window.applyScreenStyle=applyStyle;
+
+window.openScreenStyle=function(key){
+  var MR=window.modalRoot||D('mr');
+  if(!MR)return;
+  if(!state.screens)state.screens={};
+  if(!state.screens[key])state.screens[key]={bg:'',bgColor:'',accent:'',bgOpacity:100};
+  var t=state.screens[key];
+  var op=t.bgOpacity==null?100:t.bgOpacity;
+  MR.innerHTML='<div class="ov" data-close></div><div class="dlg"><div class="dlt">界面样式</div><div class="dlb">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景图</span>'
+   +'<span><button type="button" class="btn s" id="fxup">上传</button><button type="button" class="btn s" id="fxclr">清除</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景色</span>'
+   +'<span><input type="color" id="fxc" value="'+(t.bgColor||'#ffffff')+'" style="width:44px;height:32px;border:none;background:none"><button type="button" class="btn s" id="fxcr">默认</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景透明度</span>'
+   +'<span><input type="range" id="fxop" min="0" max="100" value="'+op+'" style="width:96px"><b id="fxopv" style="font-size:.8rem;color:var(--tx2);min-width:34px;text-align:right">'+op+'%</b></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>强调色</span>'
+   +'<span><input type="color" id="fxac" value="'+(t.accent||state.appearance.accent||'#5a6cff')+'" style="width:44px;height:32px;border:none;background:none"><button type="button" class="btn s" id="fxacr">跟随</button></span></div>'
+   +'</div><div class="dlbt"><button type="button" class="dlb2 p" data-close>完成</button></div></div>';
+  Array.prototype.forEach.call(MR.querySelectorAll('[data-close]'),function(x){x.addEventListener('click',closeModal);});
+  function refresh(){
+    applyStyle(key);
+    try{
+      if(key==='chat'&&window.renderChat&&isOpen('chat'))window.renderChat();
+      if(key==='comp'){state.companion.active?window.renderCompActive&&window.renderCompActive():window.renderComp&&window.renderComp();}
+      if(key==='letters'&&window.renderLetters&&isOpen('letters'))window.renderLetters();
+    }catch(e){}
+  }
+  D('fxup').addEventListener('click',function(){pickImage(1000,.8).then(function(src){if(src){t.bg=src;save();refresh();toast('已设置');}});});
+  D('fxclr').addEventListener('click',function(){t.bg='';save();refresh();});
+  D('fxc').addEventListener('input',function(e){t.bgColor=e.target.value;save();refresh();});
+  D('fxcr').addEventListener('click',function(){t.bgColor='';save();refresh();});
+  D('fxop').addEventListener('input',function(e){t.bgOpacity=parseInt(e.target.value,10);D('fxopv').textContent=e.target.value+'%';save();refresh();});
+  D('fxac').addEventListener('input',function(e){t.accent=e.target.value;save();refresh();});
+  D('fxacr').addEventListener('click',function(){t.accent='';save();refresh();});
+};
+
+['chat','cards','call','comp','letters','letter','settings','edit','sound','data'].forEach(applyStyle);
+
+setTimeout(function(){
+  if(window.buildHome)try{buildHome();}catch(e){}
+  SCREENS.forEach(function(id){var el=D(id);if(el){el.style.height='';el.style.minHeight='';}});
+},100);
+})();
+</script>
