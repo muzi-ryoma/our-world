@@ -6157,3 +6157,109 @@ try{
 }catch(e){}
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIXSV)return;window._FIXSV=true;
+function D(id){return document.getElementById(id);}
+function CHK(v){
+  return '<span style="display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;flex:0 0 auto;border-radius:4px;border:1.5px solid '+(v?'var(--ac)':'var(--tx2)')+';background:'+(v?'var(--ac)':'transparent')+';color:#fff;font-size:11px;line-height:1">'+(v?'✓':'')+'</span>';
+}
+
+/* ===== 渲染问卷卡片 ===== */
+window.buildSurvey=function(m){
+  var mine=(m.from==='me');
+  var done=!!m.answered;
+  var wrap=document.createElement('div');
+  wrap.style.cssText='display:block;background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:13px 15px;min-width:210px;max-width:260px;box-sizing:border-box';
+  var q=document.createElement('div');
+  q.style.cssText='display:block;font-weight:600;font-size:.92rem;color:var(--tx);line-height:1.45;margin:0 0 10px';
+  q.textContent=m.q.q;
+  wrap.appendChild(q);
+  (m.q.o||[]).forEach(function(o,i){
+    var row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:center;gap:8px;padding:7px 0;font-size:.88rem;color:var(--tx);cursor:'+(!mine&&!done?'pointer':'default');
+    row.innerHTML=CHK(o.c)+'<span style="flex:1">'+esc(o.t)+'</span>';
+    if(!mine&&!done){
+      row.addEventListener('click',function(e){e.stopPropagation();try{window.answerSurvey(m,i);}catch(x){}});
+    }
+    wrap.appendChild(row);
+  });
+  if(!mine&&!done){
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.textContent='回复';
+    btn.style.cssText='margin-top:11px;width:100%;padding:9px;border:none;border-radius:9px;background:var(--ac);color:#fff;font-size:.86rem;font-weight:600';
+    btn.addEventListener('click',function(e){e.stopPropagation();try{window.submitSurvey(m);}catch(x){}});
+    wrap.appendChild(btn);
+  }else{
+    var tip=document.createElement('div');
+    tip.style.cssText='margin-top:9px;font-size:.72rem;color:var(--tx2);text-align:center';
+    tip.textContent=mine?(done?'对方已回复':'等待对方回复…'):'已回复';
+    wrap.appendChild(tip);
+  }
+  return wrap;
+};
+
+/* ===== 点选项：单选互斥 / 多选切换 ===== */
+window.answerSurvey=function(m,i){
+  if(m.answered)return;
+  if(m.multi){
+    m.q.o[i].c=!m.q.o[i].c;
+  }else{
+    m.q.o.forEach(function(o,j){o.c=(j===i);});
+  }
+  try{save();}catch(e){}
+  try{if(isOpen('chat'))renderMsgs();}catch(e){}
+};
+
+/* ===== 点回复：确认提交 ===== */
+window.submitSurvey=function(m){
+  if(!m.q.o.some(function(o){return o.c;})){toast('请先选择一项');return;}
+  m.answered=true;
+  try{save();}catch(e){}
+  try{if(isOpen('chat'))renderMsgs();}catch(e){}
+  try{window.playSend();}catch(e){}
+  setTimeout(function(){try{addSys('你回答了问卷');}catch(e){}},600);
+};
+
+/* ===== 对方自动作答 ===== */
+function autoAnswer(mid){
+  var m=null;
+  state.messages.forEach(function(x){if(x.id===mid)m=x;});
+  if(!m||m.answered)return;
+  if(m.multi){
+    var n=rnd(1,m.q.o.length);
+    m.q.o.map(function(_,j){return j;})
+      .sort(function(){return Math.random()-0.5;})
+      .slice(0,n)
+      .forEach(function(j){m.q.o[j].c=true;});
+  }else{
+    m.q.o[rnd(0,m.q.o.length-1)].c=true;
+  }
+  m.answered=true;
+  try{save();}catch(e){}
+  try{if(isOpen('chat'))renderMsgs();}catch(e){}
+  try{window.playRecv();}catch(e){}
+  try{window.notifyMsg('回答了你的问卷');}catch(e){}
+}
+
+/* ===== 发送问卷：带自动作答 ===== */
+window.sendSurvey=function(s,multi){
+  var m={
+    id:uid(),from:'me',type:'survey',answered:false,multi:!!multi,
+    time:Date.now(),read:false,
+    q:{q:s.q,o:s.o.map(function(t){return {t:t,c:false};})}
+  };
+  state.messages.push(m);
+  try{trimMsgs();}catch(e){}
+  try{save();}catch(e){}
+  try{renderMsgs();}catch(e){}
+  try{window.playSend();}catch(e){}
+  setTimeout(function(){autoAnswer(m.id);},rnd(5000,15000));
+};
+
+/* ===== 如果聊天页开着，立刻重绘 ===== */
+try{if(typeof isOpen==='function'&&isOpen('chat'))renderMsgs();}catch(e){}
+})();
+</script>
