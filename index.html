@@ -5761,3 +5761,227 @@ setTimeout(function(){
 },100);
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIX3)return;window._FIX3=true;
+function D(id){return document.getElementById(id);}
+
+/* ================= 1. 时钟背景（DOM 后处理） ================= */
+function clockCfg(){
+  var a=state.appearance||{};
+  if(!a.clockBg&&!a.clockBgColor)return null;
+  return {bg:a.clockBg||'',color:a.clockBgColor||'',op:a.clockOpacity==null?100:a.clockOpacity};
+}
+function paintClocks(){
+  var home=D('home');if(!home)return;
+  var cfg=clockCfg();
+  var svgs=home.querySelectorAll('svg');
+  Array.prototype.forEach.call(svgs,function(svg){
+    var r;
+    try{r=svg.getBoundingClientRect();}catch(e){return;}
+    if(!r||r.width<80||r.height<80)return;
+    var box=svg.parentElement;
+    if(!box)return;
+    if(!cfg){
+      box.style.backgroundImage='';
+      box.style.backgroundColor='';
+      svg.style.opacity='';
+      return;
+    }
+    if(cfg.bg){
+      box.style.backgroundImage='url("'+cfg.bg+'")';
+      box.style.backgroundSize='cover';
+      box.style.backgroundPosition='center';
+      box.style.backgroundRepeat='no-repeat';
+    }else{
+      box.style.backgroundImage='';
+    }
+    box.style.backgroundColor=cfg.color||'transparent';
+    box.style.overflow='hidden';
+    svg.style.opacity=String(cfg.op/100);
+  });
+}
+var homeEl=D('home');
+if(homeEl){
+  try{
+    new MutationObserver(function(){paintClocks();}).observe(homeEl,{childList:true,subtree:true});
+  }catch(e){}
+}
+setTimeout(paintClocks,700);
+setTimeout(paintClocks,1600);
+setInterval(paintClocks,2500);
+
+/* ================= 2. 陪伴背景（重写渲染） ================= */
+function compBg(cfg,fallback){
+  var op=(cfg&&cfg.opacity!=null)?cfg.opacity:100;
+  var bg=cfg&&cfg.bg;
+  var color=cfg&&cfg.bgColor;
+  if(bg){
+    var a=1-(op/100);
+    var veil=a>0?('linear-gradient(rgba(0,0,0,'+a+'),rgba(0,0,0,'+a+')),'):'';
+    return 'background-image:'+veil+'url("'+bg+'");background-size:cover;background-position:center;'
+     +(color?'background-color:'+color+';':'');
+  }
+  if(color)return 'background-color:'+color+';';
+  return 'background:'+fallback+';';
+}
+
+window.renderComp=function(){
+  if(state.companion&&state.companion.active){window.renderCompActive();return;}
+  var el=D('s-comp');if(!el)return;
+  el.innerHTML='<header class="top"><button type="button" class="ib" data-back>'+(ICONS.back||'')+'</button>'
+   +'<div class="tt">陪伴</div>'
+   +'<button type="button" class="ib" id="compstyle">'+(ICONS.palette||'')+'</button></header>'
+   +'<div class="scr"><div class="scg">'
+   +Object.keys(SCENES).map(function(k){
+     var sc=SCENES[k];
+     var cfg=(state.screens&&state.screens['comp-'+k])||{};
+     return '<div class="scc" data-scene="'+k+'" style="'+compBg(cfg,sc.g)+'position:relative;">'
+      +'<div class="scn">'+sc.name+'</div>'
+      +'<button type="button" class="scset" data-set="'+k+'" style="position:absolute;right:8px;top:8px;z-index:5;width:30px;height:30px;border:none;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;display:flex;align-items:center;justify-content:center;padding:0">'
+      +(ICONS.palette||'')+'</button></div>';
+   }).join('')
+   +'</div></div>';
+  var cs=D('compstyle');
+  if(cs)cs.addEventListener('click',function(){try{openScreenStyle('comp');}catch(e){}});
+  Array.prototype.forEach.call(el.querySelectorAll('[data-set]'),function(b){
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      window.openCompStyle(b.getAttribute('data-set'));
+    });
+  });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-scene]'),function(c){
+    c.addEventListener('click',function(){
+      window.chooseCompanion(c.getAttribute('data-scene'));
+    });
+  });
+};
+
+window.openCompStyle=function(scene){
+  var key='comp-'+scene;
+  if(!state.screens[key])state.screens[key]={bg:'',bgColor:'',opacity:100};
+  var cfg=state.screens[key];
+  var op=cfg.opacity==null?100:cfg.opacity;
+  var MR=window.modalRoot||D('mr');
+  if(!MR)return;
+  MR.innerHTML='<div class="ov" data-close></div><div class="dlg"><div class="dlt">'+SCENES[scene].name+' 样式</div><div class="dlb">'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景图</span>'
+   +'<span><button type="button" class="btn s" id="cbu">上传</button>'
+   +'<button type="button" class="btn s" id="cbc">清除</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景色</span>'
+   +'<span><input type="color" id="cbcolor" value="'+(cfg.bgColor||'#2b2b2b')+'" style="width:44px;height:32px;border:none;background:none">'
+   +'<button type="button" class="btn s" id="cbcolorr">默认</button></span></div>'
+   +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0"><span>背景透明度</span>'
+   +'<span><input type="range" id="cbop" min="0" max="100" value="'+op+'" style="width:96px">'
+   +'<b id="cbopv" style="font-size:.8rem;color:var(--tx2);min-width:34px;text-align:right">'+op+'%</b></span></div>'
+   +'</div><div class="dlbt"><button type="button" class="dlb2 p" data-close>完成</button></div></div>';
+  Array.prototype.forEach.call(MR.querySelectorAll('[data-close]'),function(x){
+    x.addEventListener('click',closeModal);
+  });
+  function refresh(){
+    if(state.companion&&state.companion.active)window.renderCompActive();
+    else window.renderComp();
+  }
+  D('cbu').addEventListener('click',function(){
+    pickImage(1000,.8).then(function(src){if(src){cfg.bg=src;save();refresh();toast('已设置');}});
+  });
+  D('cbc').addEventListener('click',function(){cfg.bg='';save();refresh();});
+  D('cbcolor').addEventListener('input',function(e){cfg.bgColor=e.target.value;save();refresh();});
+  D('cbcolorr').addEventListener('click',function(){cfg.bgColor='';save();refresh();});
+  D('cbop').addEventListener('input',function(e){
+    cfg.opacity=parseInt(e.target.value,10);
+    D('cbopv').textContent=e.target.value+'%';
+    save();refresh();
+  });
+};
+
+window.renderCompActive=function(){
+  var s=state.companion;
+  if(!s||!s.scene)return;
+  var sc=SCENES[s.scene];
+  var cfg=(state.screens&&state.screens['comp-'+s.scene])||{};
+  var mode=(state.appearance&&state.appearance.compMode)||'immersive';
+  var el=D('s-comp');if(!el)return;
+  var bg=compBg(cfg,sc.g);
+  var ov=((state.appearance&&state.appearance.compOverlay)||42)/100;
+  var ts=((state.appearance&&state.appearance.compTimerSize)||3.2)+'rem';
+  var inner='<div class="cpn">'+sc.name+'</div>'
+   +'<div class="cpt" id="cptime" style="font-size:'+ts+'">--:--</div>'
+   +'<div class="cpbt"><button type="button" class="cpb" id="cpchat">去聊天</button>'
+   +'<button type="button" class="cpb end" id="cpend">结束</button></div>';
+  var head='<header class="top"><button type="button" class="ib" data-back>'+(ICONS.back||'')+'</button>'
+   +'<div class="tt">'+sc.name+'</div>';
+  if(mode==='card'){
+    el.innerHTML=head+'<span class="sp2"></span></header>'
+     +'<div class="cpf" style="'+bg+'position:relative;overflow:hidden;">'
+     +'<div style="position:absolute;inset:0;background:rgba(0,0,0,'+ov+');z-index:1"></div>'
+     +'<div class="cpc" style="position:relative;z-index:2">'+inner+'</div></div>';
+  }else if(mode==='minimal'){
+    el.innerHTML=head+'<span class="sp2"></span></header>'
+     +'<div class="cpf min">'+inner+'</div>';
+  }else{
+    el.innerHTML=head
+     +'<button type="button" class="ib" id="compstyle2">'+(ICONS.palette||'')+'</button></header>'
+     +'<div class="cpf" style="'+bg+'position:relative;overflow:hidden;">'
+     +'<div style="position:absolute;inset:0;background:rgba(0,0,0,'+ov+');z-index:1"></div>'
+     +'<div class="cpi" style="position:relative;z-index:2">'+inner+'</div></div>';
+  }
+  D('cpchat').addEventListener('click',function(){openApp('chat');});
+  D('cpend').addEventListener('click',function(){try{endComp(false);}catch(e){}});
+  var s2=D('compstyle2');
+  if(s2)s2.addEventListener('click',function(){window.openCompStyle(s.scene);});
+  try{updateCompTimer(false);}catch(e){}
+};
+
+/* ================= 3. 朋友圈头像 ================= */
+var css=[
+'.mo3hd .av,.mo3me .av{overflow:hidden!important;display:flex!important;align-items:center!important;justify-content:center!important}',
+'.mo3hd .av img,.mo3me .av img,.mo3hd .av svg,.mo3me .av svg{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important;border-radius:inherit!important}',
+'.mo3hd .av>div,.mo3me .av>div{width:100%!important;height:100%!important;background-size:cover!important;background-position:center!important;border-radius:inherit!important}',
+'.mo3act svg{width:18px!important;height:18px!important;stroke-width:1.5!important;display:block}',
+'.mo3act button{align-items:center!important;gap:6px!important}'
+].join('');
+var stel=document.createElement('style');stel.textContent=css;document.head.appendChild(stel);
+
+/* ================= 4. 朋友圈图标换成精致的一套 ================= */
+var NEW_ICO={
+  like:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 6.6a5.5 5.5 0 0 0-7.8 0L12 7.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 23.2l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+  cmt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.4 8.4H7.8L3 22.5V11.5A8.4 8.4 0 0 1 11.4 3h1.2A8.4 8.4 0 0 1 21 11.5z"/></svg>',
+  rp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8"/><path d="M16 6l-4-4-4 4"/><path d="M12 2v14"/></svg>',
+  del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>'
+};
+function repaintIco(){
+  var feed=D('mo3feed');if(!feed)return;
+  Array.prototype.forEach.call(feed.querySelectorAll('[data-a]'),function(btn){
+    if(btn.getAttribute('data-icv')==='2')return;
+    var a=btn.getAttribute('data-a');
+    if(!NEW_ICO[a])return;
+    var old=btn.querySelector('svg');
+    if(old)old.parentNode.removeChild(old);
+    var tmp=document.createElement('div');
+    tmp.innerHTML=NEW_ICO[a];
+    btn.insertBefore(tmp.firstChild,btn.firstChild);
+    btn.setAttribute('data-icv','2');
+  });
+}
+function watchMo(){
+  var feed=D('mo3feed');
+  if(!feed||feed._icvWatch)return;
+  feed._icvWatch=true;
+  try{
+    new MutationObserver(function(){repaintIco();}).observe(feed,{childList:true,subtree:true});
+  }catch(e){}
+  repaintIco();
+}
+setInterval(watchMo,1200);
+
+/* ================= 刷新当前页 ================= */
+try{
+  if(typeof isOpen==='function'&&isOpen('comp')){
+    state.companion.active?window.renderCompActive():window.renderComp();
+  }
+}catch(e){}
+setTimeout(paintClocks,1200);
+})();
+</script>
