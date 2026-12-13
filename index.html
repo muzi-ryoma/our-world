@@ -6692,3 +6692,111 @@ window.renderLetterThread=function(){
 try{if(typeof isOpen==='function'&&isOpen('letter')&&window.currentLetter)window.renderLetterThread();}catch(e){}
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIX6)return;window._FIX6=true;
+function D(id){return document.getElementById(id);}
+function rand(a,b){return a+Math.random()*(b-a);}
+
+/* ========== A. 弹层移到 body 最末尾，永远在最上层 ========== */
+var st=document.createElement('style');
+st.textContent=
+'#mr{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:0!important;z-index:100300!important;}'
++'#mr .ov{position:absolute!important;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.45)!important;}'
++'#mr .dlg{position:relative!important;z-index:2!important;margin:auto!important;max-height:86vh;overflow-y:auto;pointer-events:auto;}';
+document.head.appendChild(st);
+
+function lift(){
+  var mr=D('mr')||window.modalRoot;
+  if(!mr)return;
+  if(mr.parentNode!==document.body)document.body.appendChild(mr);
+  window.modalRoot=mr;
+}
+lift();
+
+['openDialog','openSheet'].forEach(function(n){
+  var fn=window[n];
+  if(typeof fn!=='function'||fn._lifted)return;
+  var w=function(){lift();return fn.apply(null,arguments);};
+  w._lifted=true;
+  window[n]=w;
+});
+
+/* ========== B. 回复延迟真正按设置走 ========== */
+window._getQuote=function(){
+  var p=(state.messages||[]).filter(function(m){
+    return m.from==='me'&&(!m.type||m.type==='text');
+  }).slice(-10);
+  if(!p.length)return null;
+  var mm=p[Math.floor(Math.random()*p.length)];
+  return {text:mm.text,from:'me'};
+};
+window._buildGroup=function(){
+  var out=[];
+  var c=window.pickCard?window.pickCard():null;
+  if(!c){out.push({type:'text',text:'在的'});return out;}
+  if(c.image){out.push({type:'image',image:c.image});return out;}
+  var text=c.text;
+  var bank=(state.emojiBank&&state.emojiBank.emoji)||[];
+  if(Math.random()<0.18&&bank.length){
+    var e=bank[Math.floor(Math.random()*bank.length)];
+    text=(Math.random()<0.5)?(e+' '+text):(text+' '+e);
+  }
+  out.push({type:'text',text:text});
+  if(Math.random()<0.18){
+    var sh=(state.emojis||[]).filter(function(x){return x.grp!=='mine';});
+    if(sh.length)out.push({type:'emoji',sub:'img',image:sh[Math.floor(Math.random()*sh.length)].src});
+  }
+  return out;
+};
+
+var busy=false,queued=false;
+window.triggerReply=function(){
+  if(busy){queued=true;return;}
+  busy=true;
+  var f=state.features||{};
+  var noReply=f.readNoReply&&Math.random()*100<(f.readNoReplyProb||0);
+  setTimeout(function(){try{markRead();}catch(e){}},rand(900,2600));
+  if(noReply){busy=false;return;}
+
+  var mn=parseFloat(f.delayMin);
+  var mx=parseFloat(f.delayMax);
+  if(!(mn>=0))mn=2;
+  if(!(mx>=0))mx=6;
+  if(mn<1.5)mn=1.5;      /* 最低 1.5 秒，绝不秒回 */
+  if(mx<mn)mx=mn;
+  var first=rand(mn,mx)*1000;
+
+  var r=Math.random();
+  var n=(r<0.72)?1:(r<0.93?2:3);
+
+  var q=[],i,j;
+  for(i=0;i<n;i++){
+    var g=window._buildGroup();
+    var quote=(Math.random()<0.28)?window._getQuote():null;
+    for(j=0;j<g.length;j++){
+      if(j===0&&quote)g[j].quote=quote;
+      q.push(g[j]);
+    }
+  }
+
+  setTimeout(function(){try{setTyping(true);}catch(e){}},rand(400,1200));
+
+  var idx=0;
+  function finish(){
+    try{setTyping(false);}catch(e){}
+    busy=false;
+    if(queued){queued=false;setTimeout(function(){try{window.triggerReply();}catch(e){}},rand(600,1500));}
+  }
+  function next(){
+    if(idx>=q.length){setTimeout(finish,rand(400,900));return;}
+    var msg=q[idx++];
+    try{window.pushThem(msg);}catch(e){}
+    if(idx<q.length)setTimeout(next,rand(700,1500));
+    else setTimeout(finish,rand(400,900));
+  }
+  setTimeout(next,first);
+};
+})();
+</script>
