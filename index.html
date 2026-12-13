@@ -6263,3 +6263,244 @@ window.sendSurvey=function(s,multi){
 try{if(typeof isOpen==='function'&&isOpen('chat'))renderMsgs();}catch(e){}
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._PROB3)return;window._PROB3=true;
+function D(id){return document.getElementById(id);}
+
+/* ========== 概率表（中间偏低，全部可调） ========== */
+var CFG={
+  cards:[0.72,0.21,0.07],   /* 发 1 / 2 / 3 条字卡 */
+  sticker:0.18,             /* 每条字卡附带图片表情 */
+  emoji:0.18,               /* 每条字卡附带 emoji（拼在文字前/后各半） */
+  quote:0.28,               /* 引用你最近 10 条之一 */
+  replyDelayMin:2,          /* 秒，未设置时用 */
+  replyDelayMax:12,
+  proactiveMin:25,          /* 主动消息间隔（分钟） */
+  proactiveMax:80,
+  smallEveryMin:20,         /* 小事件检查间隔 */
+  smallEveryMax:50,
+  pPat:0.06,                /* 拍一拍 */
+  pComp:0.05,               /* 陪伴邀请 */
+  pLetter:0.05,             /* 写信 */
+  pMoment:0.04,             /* 发朋友圈 */
+  callEveryMin:20,          /* 电话检查间隔 */
+  callEveryMax:60,
+  pCall:0.18,               /* 每次检查发起来电 */
+  pVideo:0.40,              /* 来电里视频比例 */
+  pDialReject:0.30,         /* 你打过去被拒 */
+  statusMinH:1,             /* 状态更新间隔（小时） */
+  statusMaxH:8,
+  moodSkip:0.20             /* 每天 20% 跳过心情 */
+};
+window._CFG=CFG;
+
+function rand(a,b){return a+Math.random()*(b-a);}
+function gate(){
+  if(!state.features)return false;
+  if(state.call&&(state.call.active||state.call.ring))return false;
+  if(state.companion&&state.companion.active)return false;
+  if(window.modalRoot&&modalRoot.innerHTML)return false;
+  if(document.hidden)return false;
+  return true;
+}
+
+/* ========== 引用 ========== */
+function getQuote(){
+  var pool=(state.messages||[]).filter(function(m){
+    return m.from==='me'&&(!m.type||m.type==='text');
+  });
+  pool=pool.slice(-10);
+  if(!pool.length)return null;
+  var mm=pool[Math.floor(Math.random()*pool.length)];
+  return {text:mm.text,from:'me'};
+}
+
+/* ========== 一组回复 ========== */
+function buildGroup(){
+  var out=[];
+  var c=window.pickCard?window.pickCard():null;
+  if(!c){out.push({type:'text',text:'在的'});return out;}
+  if(c.image){out.push({type:'image',image:c.image});return out;}
+  var text=c.text;
+  var bank=(state.emojiBank&&state.emojiBank.emoji)||[];
+  if(Math.random()<CFG.emoji&&bank.length){
+    var e=bank[Math.floor(Math.random()*bank.length)];
+    text=Math.random()<0.5?(e+' '+text):(text+' '+e);
+  }
+  out.push({type:'text',text:text});
+  if(Math.random()<CFG.sticker){
+    var sh=(state.emojis||[]).filter(function(x){return x.grp!=='mine';});
+    if(sh.length)out.push({type:'emoji',sub:'img',image:sh[Math.floor(Math.random()*sh.length)].src});
+  }
+  return out;
+}
+
+/* ========== 回复主流程 ========== */
+var rBusy=false,rQ=false;
+window.triggerReply=function(){
+  if(rBusy){rQ=true;return;}
+  rBusy=true;
+  var f=state.features||{};
+  setTimeout(function(){try{markRead();}catch(e){}},rand(600,2400));
+  if(f.readNoReply&&Math.random()*100<(f.readNoReplyProb||0)){rBusy=false;return;}
+  var r=Math.random();
+  var n=r<CFG.cards[0]?1:(r<CFG.cards[0]+CFG.cards[1]?2:3);
+  setTimeout(function(){try{setTyping(true);}catch(e){}},rand(400,1400));
+  var i=0;
+  function step(){
+    if(i>=n){
+      setTimeout(function(){
+        try{setTyping(false);}catch(e){}
+        rBusy=false;
+        if(rQ){rQ=false;setTimeout(function(){try{window.triggerReply();}catch(e){}},rand(500,1200));}
+      },rand(300,700));
+      return;
+    }
+    i++;
+    var group=buildGroup();
+    var q=Math.random()<CFG.quote?getQuote():null;
+    var acc=0;
+    group.forEach(function(msg,k){
+      acc+=rand(300,1100);
+      (function(mm,kk,q2,delay){
+        setTimeout(function(){
+          try{
+            if(kk===0&&q2)mm.quote=q2;
+            window.pushThem(mm);
+          }catch(e){}
+        },delay);
+      })(msg,k,q,acc);
+    });
+    setTimeout(step,acc+rand(500,1200));
+  }
+  step();
+};
+
+/* ========== 发送 / 接收（重写，去掉双重引用） ========== */
+window.pushThem=function(content){
+  var msg={id:uid(),from:'them',time:Date.now(),read:true};
+  var k;for(k in content)msg[k]=content[k];
+  state.messages.push(msg);
+  try{trimMsgs();}catch(e){}
+  try{save();}catch(e){}
+  try{if(isOpen('chat'))renderMsgs();}catch(e){}
+  try{window.playRecv();}catch(e){}
+  var lb=content.type==='image'?'[图片]':content.type==='emoji'?'[表情]':content.type==='redpacket'?'[红包]':content.type==='survey'?'[问卷]':(content.text||'');
+  try{window.notifyMsg(lb);}catch(e){}
+};
+window.pushMe=function(content){
+  var m={id:uid(),from:'me',time:Date.now(),read:false};
+  var k;for(k in content)m[k]=content[k];
+  state.messages.push(m);
+  try{trimMsgs();}catch(e){}
+  try{save();}catch(e){}
+  try{renderMsgs();}catch(e){}
+  try{window.playSend();}catch(e){}
+  if(window._rt)clearTimeout(window._rt);
+  window._rt=setTimeout(function(){try{window.triggerReply();}catch(e){}},rand(800,2200));
+};
+
+/* ========== 打电话：拨出被拒 30% ========== */
+window.dialCall=function(type){
+  if(state.call.active||state.call.ring){toast('正在通话中');return;}
+  if(window.removeFloat)window.removeFloat();
+  state.call={active:false,type:type,dir:'out',startTime:0,ring:true,ringAt:Date.now(),float:false};
+  try{save();}catch(e){}
+  window.showCall();
+  setTimeout(function(){
+    if(!state.call.ring||state.call.dir!=='out')return;
+    if(Math.random()<CFG.pDialReject){
+      state.call=blankCall();try{save();}catch(e){}
+      window.hideCall();if(window.removeFloat)window.removeFloat();
+      addSys('对方拒绝了通话');toast('对方拒绝了');
+    }else{
+      state.call.active=true;
+      state.call.ring=false;
+      state.call.startTime=Date.now();
+      try{save();}catch(e){}
+      window.renderCall();
+      try{lockScreen();}catch(e){}
+    }
+  },rand(3000,6000));
+};
+
+/* ========== 循环工具 ========== */
+function loop(fn,minMs,maxMs){
+  setTimeout(function(){
+    try{if(gate())fn();}catch(e){}
+    loop(fn,minMs,maxMs);
+  },rand(minMs,maxMs));
+}
+
+/* ========== 主动消息 ========== */
+loop(function(){
+  var f=state.features||{};
+  var mn=(f.proactiveMin||CFG.proactiveMin)*60000;
+  var mx=(f.proactiveMax||CFG.proactiveMax)*60000;
+  /* 用最小区间做节拍，保证与设置联动 */
+  var p=60000/Math.max(60000,(mn+mx)/2);
+  if(Math.random()>p*2)return;
+  try{markRead();}catch(e){}
+  if(Math.random()<0.08){if(window.incomingLetter)window.incomingLetter();}
+  else{
+    var g=buildGroup();
+    if(window.pushThem)window.pushThem(g[0]);
+  }
+},60000,90000);
+
+/* ========== 小事件：拍一拍 / 陪伴 / 信件 / 朋友圈 ========== */
+loop(function(){
+  if(!(state.features&&state.features.randomEvent))return;
+  var r=Math.random();
+  if(r<CFG.pPat){
+    try{addSys(state.profile.name+'拍了拍你');}catch(e){}
+    try{window.playRecv();}catch(e){}
+    try{window.notifyMsg('拍了拍你');}catch(e){}
+  }else if(r<CFG.pPat+CFG.pComp){
+    if(window.incomingComp)window.incomingComp();
+  }else if(r<CFG.pPat+CFG.pComp+CFG.pLetter){
+    if(window.incomingLetter)window.incomingLetter();
+  }else if(r<CFG.pPat+CFG.pComp+CFG.pLetter+CFG.pMoment){
+    if(window.themMomentRand)window.themMomentRand();
+  }
+},CFG.smallEveryMin*60000,CFG.smallEveryMax*60000);
+
+/* ========== 电话：每 20~60 分钟检查，18% 来电 ========== */
+loop(function(){
+  if(!(state.features&&state.features.randomEvent))return;
+  if(Math.random()<CFG.pCall){
+    if(window.incomingCall)window.incomingCall(Math.random()<CFG.pVideo?'video':'voice');
+  }
+},CFG.callEveryMin*60000,CFG.callEveryMax*60000);
+
+/* ========== 状态更新：1~8 小时 ========== */
+var STATUSES=['在发呆','听歌中','刚睡醒','出门了','加班中','看剧中','心情不错','有点累','想你了'];
+function statusLoop(){
+  setTimeout(function(){
+    try{
+      state.companionStatus=STATUSES[Math.floor(Math.random()*STATUSES.length)];
+      save();
+    }catch(e){}
+    statusLoop();
+  },rand(CFG.statusMinH*3600000,CFG.statusMaxH*3600000));
+}
+statusLoop();
+
+/* ========== 心情日历：每天首次，20% 跳过 ========== */
+(function(){
+  try{
+    var today=new Date().toDateString();
+    if(state._moodDay===today)return;
+    state._moodDay=today;
+    state.mood=Math.random()<CFG.moodSkip?'':pick(['平静','开心','有点累','想你了','烦躁','温柔']);
+    save();
+  }catch(e){}
+})();
+
+/* ========== 清掉旧的固定循环 ========== */
+window.proactiveLoop=function(){};
+window.randomLoop=function(){};
+})();
+</script>
