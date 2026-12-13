@@ -6504,3 +6504,191 @@ window.proactiveLoop=function(){};
 window.randomLoop=function(){};
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._D1)return;window._D1=true;
+function D(id){return document.getElementById(id);}
+var TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>';
+function delMom(pid,card){
+  openDialog({
+    title:'删除这条朋友圈？',
+    content:'删除后无法恢复。',
+    buttons:[
+      {label:'取消'},
+      {label:'删除',danger:true,action:function(close){
+        state.moments=state.moments.filter(function(x){return x.id!==pid;});
+        try{save();}catch(e){}
+        close();
+        if(card&&card.parentNode)card.parentNode.removeChild(card);
+      }}
+    ]
+  });
+}
+function inject(){
+  var feed=D('mo3feed');if(!feed)return;
+  var cards=feed.querySelectorAll('.mo3card');
+  Array.prototype.forEach.call(cards,function(card){
+    if(card.querySelector('[data-mo-del]'))return;
+    var acts=card.querySelector('.mo3act');if(!acts)return;
+    var any=acts.querySelector('[data-id]');if(!any)return;
+    var pid=any.getAttribute('data-id');if(!pid)return;
+    var b=document.createElement('button');
+    b.type='button';b.setAttribute('data-mo-del','1');
+    b.innerHTML=TRASH+'<span>删除</span>';
+    b.addEventListener('click',function(e){e.stopPropagation();delMom(pid,card);});
+    acts.appendChild(b);
+  });
+}
+setInterval(function(){
+  var feed=D('mo3feed');
+  if(feed&&!feed._b){feed._b=true;try{new MutationObserver(inject).observe(feed,{childList:true,subtree:true});}catch(e){}}
+  inject();
+},1000);
+})();
+</script>
+<script>
+(function(){
+"use strict";
+if(window._D2)return;window._D2=true;
+function D(id){return document.getElementById(id);}
+var TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>';
+window.renderLetters=function(){
+  var el=D('s-letters');if(!el)return;
+  var list=(state.letters||[]).slice().sort(function(a,b){return b.time-a.time;});
+  var back=(ICONS&&ICONS.back)||'';
+  var pal=(ICONS&&ICONS.palette)||'';
+  var pen=(ICONS&&ICONS.pen)||'';
+  el.innerHTML='<header class="top"><button type="button" class="ib" data-back>'+back+'</button>'
+   +'<div class="tt">信件</div>'
+   +'<button type="button" class="ib" id="lstyle">'+pal+'</button>'
+   +'<button type="button" class="ib" id="lnew">'+pen+'</button></header>'
+   +'<div class="scr"><div id="llist"></div></div>';
+  var ls=D('lstyle');if(ls)ls.addEventListener('click',function(){try{openScreenStyle('letters');}catch(e){}});
+  var ln=D('lnew');if(ln)ln.addEventListener('click',function(){try{window.writeLetter();}catch(e){}});
+  var wrap=D('llist');if(!wrap)return;
+  if(!list.length){wrap.innerHTML='<div class="emp">还没有信件</div>';return;}
+  wrap.innerHTML='';
+  list.forEach(function(l){
+    var last=l.messages[l.messages.length-1]||{text:'',time:l.time};
+    var row=document.createElement('div');
+    row.style.cssText='display:flex;align-items:stretch;gap:6px';
+    var d=document.createElement('div');
+    d.className='litem';
+    d.style.cssText='flex:1;min-width:0;cursor:pointer';
+    d.innerHTML='<div class="lhd"><span>'+(l.from==='me'?'我写的信':'来自 '+esc(state.profile.name))+' · '+l.messages.length+' 封</span>'
+     +'<span>'+fmtTime(last.time)+'</span></div>'
+     +'<div class="lpv">'+esc(last.text)+'</div>';
+    d.addEventListener('click',function(){try{window.openLetter(l.id);}catch(e){}});
+    var del=document.createElement('button');
+    del.type='button';
+    del.innerHTML=TRASH;
+    del.style.cssText='flex:0 0 auto;align-self:center;border:none;background:transparent;color:#e14b4b;padding:10px 6px';
+    del.addEventListener('click',function(e){
+      e.stopPropagation();
+      openDialog({
+        title:'删除这封信？',
+        content:'整封信将被删除，无法恢复。',
+        buttons:[
+          {label:'取消'},
+          {label:'删除',danger:true,action:function(close){
+            state.letters=state.letters.filter(function(x){return x.id!==l.id;});
+            try{save();}catch(e){}
+            close();
+            try{window.renderLetters();}catch(e){}
+          }}
+        ]
+      });
+    });
+    row.appendChild(d);
+    row.appendChild(del);
+    wrap.appendChild(row);
+  });
+};
+try{if(typeof isOpen==='function'&&isOpen('letters'))window.renderLetters();}catch(e){}
+})();
+</script>
+<script>
+(function(){
+"use strict";
+if(window._D3)return;window._D3=true;
+function D(id){return document.getElementById(id);}
+var TRASH='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M7 7l1 12a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>';
+window.renderLetterThread=function(){
+  var l=null;
+  (state.letters||[]).forEach(function(x){if(x.id===window.currentLetter)l=x;});
+  var el=D('s-letter');if(!el)return;
+  if(!l){el.innerHTML='<div class="emp">信件不存在</div>';return;}
+  var isThem=(l.from==='them');
+  var back=(ICONS&&ICONS.back)||'';
+  var pal=(ICONS&&ICONS.palette)||'';
+  el.innerHTML='<header class="top"><button type="button" class="ib" data-back>'+back+'</button>'
+   +'<div class="tt">'+esc(state.profile.name)+' 的信</div>'
+   +'<button type="button" class="ib" id="ltdel" style="color:#e14b4b">'+TRASH+'</button>'
+   +'<button type="button" class="ib" id="ltstyle">'+pal+'</button></header>'
+   +'<div class="lvb" id="lvbody"></div>'
+   +'<div class="lbar"><input class="cf" id="lvinput" placeholder="回信…" style="flex:1;background:var(--bg3);border-radius:18px;padding:9px 14px">'
+   +'<button type="button" class="sd on" id="lvsend">寄出</button></div>';
+  var body=D('lvbody');
+  var ltBg=state.screens.letter&&state.screens.letter.bg;
+  if(ltBg)body.style.backgroundImage='url("'+ltBg+'")';
+  body.innerHTML='';
+  l.messages.forEach(function(m){
+    var d=document.createElement('div');
+    d.className='ltb '+(m.from==='me'?'ltm2':'ltt');
+    d.innerHTML=esc(m.text)+'<div class="lmeta">'+(m.from==='me'?'我':esc(state.profile.name))+' · '+fmtTime(m.time)+'</div>';
+    body.appendChild(d);
+  });
+  if(l.pendingAt){
+    var tip=document.createElement('div');
+    tip.style.cssText='text-align:center;font-size:.76rem;color:var(--tx2);padding:8px 0';
+    tip.textContent='已寄出，对方会在 24 小时内回信';
+    body.appendChild(tip);
+  }
+  if(isThem&&!l.pendingAt){
+    var rb=document.createElement('button');
+    rb.type='button';
+    rb.textContent='回复这封信';
+    rb.style.cssText='display:block;width:100%;margin:16px 0 8px;padding:11px;border:none;border-radius:10px;background:var(--ac);color:#fff;font-size:.9rem;font-weight:600';
+    rb.addEventListener('click',function(){
+      var inp=D('lvinput');
+      if(inp){inp.focus();try{inp.scrollIntoView({block:'center'});}catch(e){}}
+    });
+    body.appendChild(rb);
+  }
+  body.scrollTop=body.scrollHeight;
+  var lst=D('ltstyle');if(lst)lst.addEventListener('click',function(){try{openScreenStyle('letter');}catch(e){}});
+  var ltd=D('ltdel');
+  if(ltd)ltd.addEventListener('click',function(){
+    openDialog({
+      title:'删除整封信？',
+      content:'删除后无法恢复。',
+      buttons:[
+        {label:'取消'},
+        {label:'删除',danger:true,action:function(close){
+          state.letters=state.letters.filter(function(x){return x.id!==l.id;});
+          window.currentLetter='';
+          try{save();}catch(e){}
+          close();
+          try{openApp('letters');}catch(e){}
+        }}
+      ]
+    });
+  });
+  D('lvsend').addEventListener('click',function(){
+    var input=D('lvinput');
+    var text=input.value.replace(/^\s+|\s+$/g,'');
+    if(!text)return;
+    input.value='';
+    l.messages.push({from:'me',text:text,time:Date.now()});
+    l.time=Date.now();
+    if(!l.pendingAt)l.pendingAt=Date.now()+(1+Math.random()*23)*3600*1000;
+    try{save();}catch(e){}
+    window.renderLetterThread();
+    try{window.playSend();}catch(e){}
+    toast('已寄出，对方会在 24 小时内回信');
+  });
+};
+try{if(typeof isOpen==='function'&&isOpen('letter')&&window.currentLetter)window.renderLetterThread();}catch(e){}
+})();
+</script>
