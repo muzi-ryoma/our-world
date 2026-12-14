@@ -6821,3 +6821,33 @@ st.textContent=
 document.head.appendChild(st);
 })();
 </script>
+<script>
+(function(){
+"use strict";
+if(window._FIXMO)return;window._FIXMO=true;
+
+var _open=window.openMoments;
+if(typeof _open==='function'&&!_open._nm){
+  var w=function(){
+    window._moAt=Date.now();
+    return _open.apply(null,arguments);
+  };
+  w._nm=true;
+  window.openMoments=w;
+}
+
+var _tm=window.themMomentRand;
+if(typeof _tm==='function'&&!_tm._nm){
+  var t=function(){
+    /* 刚打开朋友圈的 3 秒内、且列表是空的 → 判定为自动补种，跳过 */
+    if(window._moAt&&Date.now()-window._moAt<3000
+       &&(!state.moments||!state.moments.length)){
+      return;
+    }
+    return _tm.apply(null,arguments);
+  };
+  t._nm=true;
+  window.themMomentRand=t;
+}
+})();
+</script>
